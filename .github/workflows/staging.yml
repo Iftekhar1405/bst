@@ -1,0 +1,116 @@
+name: ivy-studio-staging
+
+on:
+  push:
+    branches:
+      - staging
+
+env:
+  DEPLOY_DIR: ~/ivy-v3/ivy-studio
+  TEMP_DEPLOY_DIR: ~/.workspace/ivy-studio
+  BACKUP_DIR: ~/.bkup/ivy-studio
+  REMOTE_HOST: ${{ vars.HOST_STAGE_REMOTE }}
+  SERVICE_NAME: ivy-studio
+
+jobs:
+  deploy:
+    runs-on: blacksmith-4vcpu-ubuntu-2204
+    timeout-minutes: 20
+
+    steps:
+      # ✅ Checkout latest code
+      - name: 🧭 Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # ✅ Setup Node.js (recommended way)
+      - name: 🛠️ Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'yarn'
+
+      # ✅ Setup SSH
+      - name: 🔐 Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PRIVATE_KEY }}
+
+      # ✅ Cache Yarn + Next.js build cache
+      - name: 💾 Cache dependencies and build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      # ✅ Create .env
+      - name: ⚙️ Create environment file
+        run: |
+          cat << 'EOF' > .env
+          PORT=3037
+          EOF
+
+      # ✅ Install deps and build
+      - name: 🧱 Install & Build
+        run: |
+          yarn install --frozen-lockfile
+          yarn build
+
+      # ✅ Prepare server files
+      - name: Prepare server files
+        run: |
+          cp -r server dist/server
+
+      # ✅ Prepare remote directories
+      - name: 📁 Prepare remote directories
+        run: |
+          ssh -o StrictHostKeyChecking=no ${{ env.REMOTE_HOST }} << EOF
+            mkdir -p ${{ env.TEMP_DEPLOY_DIR }}
+            mkdir -p ${{ env.BACKUP_DIR }}
+          EOF
+
+      # ✅ Deploy files using rsync
+      - name: Deploy build to remote
+        run: |
+          rsync -az --delete \
+          -e "ssh -o StrictHostKeyChecking=no" \
+          dist/ ${{ env.REMOTE_HOST }}:${{ env.TEMP_DEPLOY_DIR }}
+
+      # ready the server
+      - name: 🔄 Install deps in server folder
+        run: |
+          ssh -o StrictHostKeyChecking=no ${{ env.REMOTE_HOST }} << EOF
+            set -e
+            # Go into server folder and install only runtime deps
+                  pwd
+                  ls -l ${{env.TEMP_DEPLOY_DIR}}
+                  cd ${{ env.TEMP_DEPLOY_DIR }}/server
+                  source ~/.nvm/nvm.sh
+                  yarn install --production
+          EOF
+
+      # ✅ Swap directories and reload service
+      - name: 🔄 Swap deploy & reload service
+        run: |
+          ssh -o StrictHostKeyChecking=no ${{ env.REMOTE_HOST }} << EOF
+            set -e
+
+            if [ -d ${{ env.DEPLOY_DIR }} ]; then
+              mv ${{ env.DEPLOY_DIR }} ${{ env.BACKUP_DIR }}
+              echo "Back up created"
+            fi
+            echo "Moving to new directory"
+            echo ${{env.TEMP_DEPLOY_DIR}}
+            echo ${{env.DEPLOY_DIR}}
+
+            mv ${{ env.TEMP_DEPLOY_DIR }} ${{ env.DEPLOY_DIR }}
+            source ~/.nvm/nvm.sh
+            pm2 reload "${{ env.SERVICE_NAME }}" --update-env
+            rm -rf ${{ env.BACKUP_DIR }}
+          EOF
+
+# stage -> PORT=3037 pm2 start index.js --name=ivy-studio
