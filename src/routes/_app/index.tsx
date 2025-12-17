@@ -8,12 +8,12 @@ export const Route = createFileRoute('/_app/')({
 
 function RouteComponent() {
   const { user } = useAuth();
-
+  // console.log(user)
   return (
     <PageContainer title="Home">
       <div className="p-10">
-        <h1 className="text-2xl font-bold mb-4">Welcome, {user?.name || 'User'}</h1>
-        <div className="p-4">Lead Dashboard Coming Soon</div>
+        <h1 className="text-2xl font-bold mb-4">Hi {user.account.name}, </h1>
+        <div className="p-4">Welcome to Bharat Solar Planet Lead Management System</div>
       </div>
     </PageContainer>
   );

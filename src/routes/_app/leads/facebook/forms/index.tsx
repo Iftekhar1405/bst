@@ -58,7 +58,6 @@ const Page = () => {
     }
 
     if (isLoading) return <Loader />
-    if (!data || !data.length) return <NoData />
 
     return (
         <PageContainer breadcrumbs={[{ title: 'Forms' }]} title='Facebook Forms' rightContent={
@@ -67,7 +66,8 @@ const Page = () => {
                 <Button variant={'outline'} isLoading={resyncPending} onClick={_resync}>Resync</Button>
             </div>
         }>
-            <FacebookLeadFormsList forms={data} onSelectForm={onSelectForm} />
+            {data && data.length > 0 ?
+                <FacebookLeadFormsList forms={data} onSelectForm={onSelectForm} /> : <NoData />}
             {selectedForm && open ? <Drawer open={open} onOpenChange={setOpen} >
                 <DrawerContent className='h-[100vh]'>
                     <FacebookLeadFormFieldMapper form={selectedForm} schemaFields={leadFieldMappings} onBack={handleClose} onSave={saveFormFieldMap} />

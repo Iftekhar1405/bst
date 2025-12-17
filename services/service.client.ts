@@ -8,8 +8,8 @@ import Cookies from "js-cookie";
  * BaseURL is the base URL for calling the BST application's API.
  */
 export type BaseURL = string
-// export const Local: BaseURL = "https://apis.next.bstapp.in/api/v1/"
-export const Local: BaseURL = "http://localhost:5413/api/v1/"
+export const Local: BaseURL = "https://bst-lead.netlify.app/api/v1/"
+// export const Local: BaseURL = "http://localhost:5413/api/v1/"
 // export const Local: BaseURL = "https://api.bst-studio.lb.slrb.in/api/v1/"
 
 export type Fetcher = AxiosInstance;
